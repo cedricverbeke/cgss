@@ -1,13 +1,28 @@
-import { AlertTriangle, Clock, CalendarClock, Inbox, CheckCircle2, Loader2, Mail, Check } from "lucide-react";
+import { AlertTriangle, Clock, CalendarClock, Inbox, CheckCircle2, Loader2, Mail, Check, Download } from "lucide-react";
 import { useState } from "react";
 import type { Demande } from "@/lib/supabase";
 import { getUrgency, URGENCY_LABEL, URGENCY_COLORS, formatDate } from "@/lib/urgency";
+import { demandesToCsv } from "@/lib/exportCsv";
 
 export function Dashboard({ demandes, onOpen, onMarkDone }: { demandes: Demande[]; onOpen: (d: Demande) => void; onMarkDone: (d: Demande) => Promise<void> }) {
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [sendingReminder, setSendingReminder] = useState(false);
   const [reminderState, setReminderState] = useState<"idle" | "success" | "error" | "empty">("idle");
   const [reminderMessage, setReminderMessage] = useState("");
+  const [exported, setExported] = useState(false);
+
+  const exportCsv = () => {
+    const csv = demandesToCsv(demandes);
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `demandes_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setExported(true);
+    setTimeout(() => setExported(false), 3000);
+  };
 
   const handleMarkDone = async (d: Demande) => {
     setMarkingId(d.id);
@@ -74,6 +89,20 @@ export function Dashboard({ demandes, onOpen, onMarkDone }: { demandes: Demande[
             {sendingReminder ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
             Envoyer le rappel maintenant
           </button>
+          <button
+            onClick={exportCsv}
+            disabled={demandes.length === 0}
+            title={demandes.length === 0 ? "Aucune demande à exporter" : "Exporter toutes les demandes en CSV"}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-300 text-sm font-medium rounded-lg transition"
+          >
+            <Download className="w-4 h-4" />
+            Exporter les données
+          </button>
+          {exported && (
+            <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
+              <Check className="w-3.5 h-3.5" /> Fichier CSV téléchargé.
+            </span>
+          )}
           {reminderState === "success" && (
             <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
               <Check className="w-3.5 h-3.5" /> {reminderMessage}
